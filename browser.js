@@ -2,6 +2,9 @@
 
 const format = require('quick-format-unescaped')
 const Redact = require('@pinojs/redact')
+const createDeepRedactor = require('./lib/redact-deep')
+
+const { recursiveName, validatePaths } = createDeepRedactor
 
 module.exports = pino
 
@@ -21,12 +24,35 @@ function handleRedactOpts (opts) {
 function buildRedactFn (redact) {
   if (!redact) return null
   const { paths, censor, remove } = handleRedactOpts(redact)
-  return Redact({
-    paths,
+  validatePaths(paths)
+
+  const standardPaths = []
+  const deepNames = []
+
+  for (const path of paths) {
+    const name = recursiveName(path)
+    if (name === null) {
+      standardPaths.push(path)
+    } else if (deepNames.includes(name) === false) {
+      deepNames.push(name)
+    }
+  }
+
+  const redactFn = Redact({
+    paths: standardPaths,
     censor,
     remove,
     serialize: false
   })
+
+  if (deepNames.length === 0) {
+    return redactFn
+  }
+
+  const deepRedactor = createDeepRedactor(deepNames, censor, value => value)
+  return function (value) {
+    return deepRedactor.formatClone(value, redactFn)
+  }
 }
 
 const _console = pfGlobalThisOrFallback().console || {}

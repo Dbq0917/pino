@@ -101,6 +101,36 @@ in standard ECMAScript, with two additions:
 * paths may contain the asterisk `*` to denote a wildcard
 * paths are **case sensitive**
 
+When one or more leading wildcard segments are followed by a key name, that
+key name is matched at every depth. This includes the top-level logged object
+and objects nested inside arrays. For example, `*.apiKey` redacts `apiKey`,
+`user.apiKey`, `config.credentials.apiKey`, and `items[0].apiKey`:
+
+```js
+const logger = require('.')({
+  redact: {
+    paths: ['*.apiKey', '*.password'],
+    censor: '***'
+  }
+})
+
+logger.info({
+  apiKey: 'root secret',
+  user: {
+    password: 'nested secret'
+  },
+  items: [
+    { apiKey: 'array secret' }
+  ]
+})
+```
+
+This will output:
+
+```JSON
+{"level":30,"time":1527777350011,"pid":3186,"hostname":"Davids-MacBook-Pro-3.local","apiKey":"***","user":{"password":"***"},"items":[{"apiKey":"***"}]}
+```
+
 By way of example, the following are all valid paths:
 
 * `a.b.c`

@@ -658,6 +658,167 @@ test('redact – supports intermediate wildcard paths', async () => {
   assert.equal(req.headers.cookie, '[Redacted]')
 })
 
+test('redact – recursive first position wildcard redacts root, nested and array values', async () => {
+  const stream = sink()
+  const instance = pino({ redact: { paths: ['*.apiKey'], censor: '***' } }, stream)
+  const obj = {
+    apiKey: 'root-secret',
+    wrapper: {
+      apiKey: 'nested-secret'
+    },
+    deep: {
+      level: {
+        apiKey: 'deep-secret'
+      }
+    },
+    items: [
+      { apiKey: 'array-secret' },
+      { nested: { apiKey: 'array-deep-secret' } }
+    ],
+    keep: 'visible'
+  }
+
+  instance.info(obj)
+
+  const o = await once(stream, 'data')
+  assert.equal(o.apiKey, '***')
+  assert.equal(o.wrapper.apiKey, '***')
+  assert.equal(o.deep.level.apiKey, '***')
+  assert.equal(o.items[0].apiKey, '***')
+  assert.equal(o.items[1].nested.apiKey, '***')
+  assert.equal(o.keep, 'visible')
+  assert.equal(obj.wrapper.apiKey, 'nested-secret')
+  assert.equal(obj.deep.level.apiKey, 'deep-secret')
+})
+
+test('redact – recursive first position wildcard supports multiple names', async () => {
+  const stream = sink()
+  const instance = pino({
+    redact: {
+      paths: ['*.apiKey', '*.password', '*.accessToken'],
+      censor: '***'
+    }
+  }, stream)
+
+  instance.info({
+    apiKey: 'root-api-key',
+    user: {
+      password: 'nested-password',
+      profile: {
+        accessToken: 'deep-token'
+      }
+    },
+    accounts: [
+      { apiKey: 'array-api-key', password: 'array-password' }
+    ],
+    keep: 'visible'
+  })
+
+  const o = await once(stream, 'data')
+  assert.equal(o.apiKey, '***')
+  assert.equal(o.user.password, '***')
+  assert.equal(o.user.profile.accessToken, '***')
+  assert.equal(o.accounts[0].apiKey, '***')
+  assert.equal(o.accounts[0].password, '***')
+  assert.equal(o.keep, 'visible')
+})
+
+test('redact – recursive first position wildcard passes the full censor path', async () => {
+  const stream = sink()
+  const instance = pino({
+    redact: {
+      paths: ['*.apiKey'],
+      censor: (value, path) => `${value} ${path.join('.')}`
+    }
+  }, stream)
+
+  instance.info({
+    apiKey: 'root',
+    user: {
+      profile: {
+        apiKey: 'deep'
+      }
+    },
+    items: [
+      { apiKey: 'array' }
+    ]
+  })
+
+  const o = await once(stream, 'data')
+  assert.equal(o.apiKey, 'root apiKey')
+  assert.equal(o.user.profile.apiKey, 'deep user.profile.apiKey')
+  assert.equal(o.items[0].apiKey, 'array items.0.apiKey')
+})
+
+test('redact – recursive first position wildcard supports remove', async () => {
+  const stream = sink()
+  const instance = pino({
+    redact: {
+      paths: ['*.apiKey'],
+      remove: true
+    }
+  }, stream)
+
+  instance.info({
+    apiKey: 'root',
+    user: {
+      apiKey: 'nested',
+      keep: 'visible'
+    },
+    items: [
+      { apiKey: 'array', keep: 'visible' }
+    ]
+  })
+
+  const o = await once(stream, 'data')
+  assert.equal('apiKey' in o, false)
+  assert.equal('apiKey' in o.user, false)
+  assert.equal('apiKey' in o.items[0], false)
+  assert.equal(o.user.keep, 'visible')
+  assert.equal(o.items[0].keep, 'visible')
+})
+
+test('redact – recursive first position wildcard redacts frozen values without mutating them', async () => {
+  const stream = sink()
+  const instance = pino({ redact: ['*.apiKey'] }, stream)
+  const nested = Object.freeze({ apiKey: 'nested', keep: 'visible' })
+  const items = Object.freeze([nested])
+  const obj = Object.freeze({
+    apiKey: 'root',
+    nested,
+    items
+  })
+
+  instance.info(obj)
+
+  const o = await once(stream, 'data')
+  assert.equal(o.apiKey, '[Redacted]')
+  assert.equal(o.nested.apiKey, '[Redacted]')
+  assert.equal(o.items[0].apiKey, '[Redacted]')
+  assert.equal(o.nested.keep, 'visible')
+  assert.equal(obj.apiKey, 'root')
+  assert.equal(nested.apiKey, 'nested')
+})
+
+test('redact – recursive first position wildcard redacts child bindings and interpolated objects', async () => {
+  const stream = sink()
+  const instance = pino({ redact: ['*.apiKey'] }, stream)
+    .child({ apiKey: 'binding-root', nested: { apiKey: 'binding-nested' } })
+
+  instance.info('payload %j', {
+    apiKey: 'message-root',
+    nested: { apiKey: 'message-nested' }
+  })
+
+  const o = await once(stream, 'data')
+  assert.equal(o.apiKey, '[Redacted]')
+  assert.equal(o.nested.apiKey, '[Redacted]')
+
+  const interpolated = JSON.parse(o.msg.replace(/^payload /, ''))
+  assert.equal(interpolated.apiKey, '[Redacted]')
+  assert.equal(interpolated.nested.apiKey, '[Redacted]')
+})
+
 test('redacts numbers at the top level', async () => {
   const stream = sink()
   const instance = pino({ redact: ['id'] }, stream)

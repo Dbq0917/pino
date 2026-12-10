@@ -79,6 +79,42 @@ test('redact with wildcard paths', ({ end, is }) => {
   })
 })
 
+test('redact recursive first position wildcards at any depth', ({ end, is }) => {
+  const instance = pino({
+    browser: {
+      asObject: true,
+      write (o) {
+        is(o.apiKey, '***')
+        is(o.user.apiKey, '***')
+        is(o.user.profile.apiKey, '***')
+        is(o.items[0].apiKey, '***')
+        is(o.items[0].password, '***')
+        is(o.keep, 'visible')
+        is(payload.user.profile.apiKey, 'deep')
+        end()
+      }
+    },
+    redact: {
+      paths: ['*.apiKey', '*.password'],
+      censor: '***'
+    }
+  })
+
+  const payload = {
+    apiKey: 'root',
+    user: {
+      apiKey: 'nested',
+      profile: { apiKey: 'deep' }
+    },
+    items: [
+      { apiKey: 'array', password: 'array-password' }
+    ],
+    keep: 'visible'
+  }
+
+  instance.info(payload)
+})
+
 test('redact with remove option removes the key entirely', ({ end, is }) => {
   const instance = pino({
     browser: {
