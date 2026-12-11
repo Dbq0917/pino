@@ -392,6 +392,12 @@ const destinationViaOptionsObject = pino.destination({
   dest: '/log/path',
   sync: false
 })
+const asyncDestination = pino.destination({
+  dest: process.stdout,
+  sync: false,
+  maxBufferBytes: 1024 * 1024
+})
+asyncDestination.flush()
 
 pino(destinationViaDefaultArgs)
 pino({ name: 'my-logger' }, destinationViaDefaultArgs)

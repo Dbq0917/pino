@@ -4,6 +4,7 @@ const os = require('node:os')
 const stdSerializers = require('pino-std-serializers')
 const caller = require('./lib/caller')
 const redaction = require('./lib/redaction')
+const AsyncDestination = require('./lib/async-destination')
 const time = require('./lib/time')
 const proto = require('./lib/proto')
 const symbols = require('./lib/symbols')
@@ -239,6 +240,16 @@ module.exports = pino
 
 module.exports.destination = (dest = process.stdout.fd) => {
   if (typeof dest === 'object') {
+    if (dest.write && dest.dest === undefined) {
+      return dest.sync === true
+        ? dest
+        : new AsyncDestination(dest, dest)
+    }
+    if (dest.dest && typeof dest.dest.write === 'function') {
+      return dest.sync === true
+        ? dest.dest
+        : new AsyncDestination(dest.dest, dest)
+    }
     dest.dest = normalizeDestFileDescriptor(dest.dest || process.stdout.fd)
     return buildSafeSonicBoom(dest)
   } else {

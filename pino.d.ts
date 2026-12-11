@@ -280,6 +280,23 @@ declare namespace pino {
     write(msg: string): void;
   }
 
+  export interface AsyncDestinationOptions {
+    maxBufferBytes?: number;
+    maxPendingRecords?: number;
+  }
+
+  export interface AsyncDestination extends EventEmitter {
+    readonly writable: boolean;
+    readonly ready: boolean;
+    readonly closed: boolean;
+    readonly destroyed: boolean;
+    write(msg: string | Buffer): boolean;
+    flush(cb?: (err?: Error) => void): void;
+    flushSync(): void;
+    end(cb?: () => void): void;
+    destroy(err?: Error): void;
+  }
+
   export interface DestinationStreamHasMetadata {
     [symbols.needsMetadataGsym]: true;
     lastLevel: number;
@@ -845,6 +862,10 @@ declare namespace pino {
      *                but for peak log writing performance, it is strongly recommended to use `pino.destination` to create the destination stream.
      * @returns A Sonic-Boom  stream to be used as destination for the pino function
      */
+  export function destination (
+    dest: { dest: DestinationStream | NodeJS.WritableStream; sync?: false } & AsyncDestinationOptions,
+  ): AsyncDestination
+  export function destination (dest: NodeJS.WritableStream): AsyncDestination
   export function destination (
     dest?: number | object | string | DestinationStream | NodeJS.WritableStream | SonicBoomOpts,
   ): SonicBoom

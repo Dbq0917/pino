@@ -19,6 +19,19 @@ output stream as the messages are generated with a _blocking_ operation.
 * See [`pino.destination`](/docs/api.md#pino-destination)
 * `pino.destination` is implemented on [`sonic-boom` ⇗](https://github.com/mcollina/sonic-boom).
 
+Custom writable streams can use the same non-blocking path:
+
+```js
+const logger = pino(
+  pino.destination({ dest: remoteWritable, sync: false })
+)
+```
+
+The wrapper batches queued lines, applies backpressure at
+`maxBufferBytes` (8 MiB by default), and drains before shutdown. Submitted
+lines are not dropped when the remote stream is slow; call `logger.flush(cb)`
+when the caller needs to wait for the destination to catch up.
+
 ### AWS Lambda
 
 Asynchronous logging in AWS Lambda functions will tend to cause delayed

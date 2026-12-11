@@ -1279,6 +1279,22 @@ const logger4 = pino(pino.destination({
 The `pino.destination` method may be passed a file path or a numerical file descriptor.
 By default, `pino.destination` will use `process.stdout.fd` (1) as the file descriptor.
 
+It may also wrap an ordinary writable stream when asynchronous delivery is
+requested:
+
+```js
+const destination = pino.destination({
+  dest: writableStream,
+  sync: false,
+  maxBufferBytes: 8 * 1024 * 1024
+})
+```
+
+The asynchronous wrapper batches writes and bounds its queue. Calls to
+`logger.info()` and the other logging methods return without waiting for a
+slow remote stream. Use `logger.flush(cb)` before shutdown when the caller
+must observe all accepted records at the destination.
+
 `pino.destination` is implemented on [`sonic-boom` ⇗](https://github.com/mcollina/sonic-boom).
 
 A `pino.destination` instance can also be used to reopen closed files
